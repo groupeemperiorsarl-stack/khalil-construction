@@ -357,15 +357,16 @@ var AD=(function(){
   }
   function loginView(){
     topEl.appendChild(h('span',{},['Admin ',h('b',{text:'Khalil'})]));topEl.appendChild(h('button',{text:'Fermer',onclick:close}));
-    var em=h('input',{type:'email',autocomplete:'username',placeholder:'E-mail'}),pw=h('input',{type:'password',autocomplete:'current-password',placeholder:'Mot de passe'});
+    var em=h('input',{type:'text',autocapitalize:'none',autocorrect:'off',spellcheck:'false',autocomplete:'username',placeholder:'Nom d\'utilisateur'}),pw=h('input',{type:'password',autocomplete:'current-password',placeholder:'Mot de passe'});
     var m=h('div',{class:'a-msg'});
     function go(){m.className='a-msg';m.textContent='Connexion…';var typed=pw.value;login(em.value.trim(),typed).then(function(){must=(typed==='123456789');msg=null;render()}).catch(function(e){m.className='a-msg er';m.textContent=e.message})}
     pw.addEventListener('keydown',function(e){if(e.key==='Enter')go()});
-    bodyEl.appendChild(h('div',{class:'a-login'},[h('h2',{text:'Administration'}),h('p',{text:'Connecte-toi pour modifier les textes du site.'}),h('div',{class:'a-f'},[h('label',{text:'E-mail'}),em]),h('div',{class:'a-f'},[h('label',{text:'Mot de passe'}),pw]),m,h('button',{class:'a-btn',text:'Se connecter',onclick:go})]));
+    bodyEl.appendChild(h('div',{class:'a-login'},[h('h2',{text:'Administration'}),h('p',{text:'Connecte-toi pour modifier les textes du site.'}),h('div',{class:'a-f'},[h('label',{text:'Nom d\'utilisateur'}),em]),h('div',{class:'a-f'},[h('label',{text:'Mot de passe'}),pw]),m,h('button',{class:'a-btn',text:'Se connecter',onclick:go})]));
   }
   function login(email,pass){
-    if(!email||!pass)return Promise.reject(new Error('Écris ton e-mail et ton mot de passe.'));
-    return sbFetch('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:email,password:pass})}).then(function(r){return r.json().then(function(j){if(!r.ok||!j.access_token)throw new Error('E-mail ou mot de passe incorrect.');keep(j)})},function(){throw new Error('Pas de connexion internet.')});
+    if(!email||!pass)return Promise.reject(new Error('Écris ton nom d\'utilisateur et ton mot de passe.'));
+    email=email.toLowerCase();if(email.indexOf('@')<0)email='admin@'+email;
+    return sbFetch('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:email,password:pass})}).then(function(r){return r.json().then(function(j){if(!r.ok||!j.access_token)throw new Error('Nom d\'utilisateur ou mot de passe incorrect.');keep(j)})},function(){throw new Error('Pas de connexion internet.')});
   }
   function keep(j){sess={at:j.access_token,rt:j.refresh_token};try{sessionStorage.setItem('kh_s',JSON.stringify(sess))}catch(e){}}
   function refresh(){
