@@ -280,7 +280,7 @@ renderContact();
 var SB_URL='https://urzvoicpnkkapereifxr.supabase.co',SB_KEY='sb_publishable_YdUUfHWl6-xCjMQEOri94Q_xlm2hEQE';
 function sbFetch(path,opt){opt=opt||{};opt.headers=Object.assign({apikey:SB_KEY,'Content-Type':'application/json'},opt.headers||{});return fetch(SB_URL+path,opt)}
 var AD=(function(){
-  var root,bodyEl,navEl,topEl,sess=null,tab='contact',edit=null,msg=null;
+  var root,bodyEl,navEl,topEl,sess=null,tab='contact',edit=null,msg=null,must=false,pwMode=false;
   try{sess=JSON.parse(sessionStorage.getItem('kh_s')||'null')}catch(e){}
   var TABS=[['contact','Contact'],['services','Services'],['voyage','Voyage'],['accueil','Accueil']];
   var CONTACT=[['contact.phone1','WhatsApp 1','input'],['contact.phone2','WhatsApp 2','input'],['contact.email','E-mail','input'],['contact.web','Site web','input'],['contact.address','Adresse','input']];
@@ -304,8 +304,9 @@ var AD=(function(){
     topEl.appendChild(h('span',{},['Admin ',h('b',{text:'Khalil'})]));
     topEl.appendChild(h('div',{},[h('button',{text:'Voir le site',onclick:close}),h('button',{text:'Sortir',onclick:logout})]));
     TABS.forEach(function(t){navEl.appendChild(h('button',{class:tab===t[0]&&!edit?'a':(edit&&edit.tab===t[0]?'a':''),text:t[1],onclick:function(){tab=t[0];edit=null;msg=null;render()}}))});
+    if(must||pwMode){pwView();return}
     if(edit){editView();return}
-    if(tab==='contact')formView(CONTACT);
+    if(tab==='contact')formView(CONTACT,function(){bodyEl.appendChild(h('button',{class:'a-btn o',text:'Changer mon mot de passe',onclick:function(){pwMode=true;msg=null;render()}}))});
     else if(tab==='accueil'){formView(ACCUEIL,function(){bodyEl.appendChild(h('div',{class:'a-h',text:'Étapes « Du plan à la clé »'}));listView('met')})}
     else if(tab==='services'){bodyEl.appendChild(h('div',{class:'a-h',text:'Appuie sur un service pour le modifier'}));listView('svc')}
     else{bodyEl.appendChild(h('div',{class:'a-h',text:'Phrases du voyage (défilement)'}));listView('cap')}
@@ -333,11 +334,32 @@ var AD=(function(){
     bodyEl.appendChild(h('button',{class:'a-btn',text:'Enregistrer',onclick:function(){save(st,m)}}));
     bodyEl.appendChild(h('button',{class:'a-btn o',text:'Retour à la liste',onclick:function(){edit=null;msg=null;render()}}));
   }
+  function pwView(){
+    bodyEl.appendChild(h('div',{class:'a-h',text:must?'Choisis ton propre mot de passe':'Changer mon mot de passe'}));
+    if(must)bodyEl.appendChild(h('p',{style:'margin:4px 16px;color:#bbb;font-size:14px',text:'Le mot de passe de départ est trop simple. Choisis-en un nouveau avant de continuer.'}));
+    var a=h('input',{type:'password',autocomplete:'new-password'}),b=h('input',{type:'password',autocomplete:'new-password'});
+    bodyEl.appendChild(h('div',{class:'a-f'},[h('label',{text:'Nouveau mot de passe (8 caractères ou plus)'}),a]));
+    bodyEl.appendChild(h('div',{class:'a-f'},[h('label',{text:'Répète-le'}),b]));
+    var m=msgEl();bodyEl.appendChild(m);
+    function er(t){m.className='a-msg er';m.textContent=t}
+    function go(){
+      if(a.value.length<8)return er('Au moins 8 caractères.');
+      if(a.value==='123456789'||/^(.)\1+$/.test(a.value))return er('Ce mot de passe est trop simple.');
+      if(a.value!==b.value)return er('Les deux mots de passe sont différents.');
+      m.className='a-msg';m.textContent='Enregistrement…';
+      function put(){return sbFetch('/auth/v1/user',{method:'PUT',headers:{Authorization:'Bearer '+sess.at},body:JSON.stringify({password:a.value})})}
+      put().then(function(r){if(r.status===401)return refresh().then(put);return r}).then(function(r){
+        if(r.ok){must=false;pwMode=false;msg={t:'Mot de passe changé ✓',ok:true};render()}else return r.json().then(function(j){er(j&&j.msg?'Refusé : mot de passe trop faible ou identique à l\'ancien.':'Erreur. Réessaie.')})
+      }).catch(function(){er('Pas de connexion internet.')});
+    }
+    bodyEl.appendChild(h('button',{class:'a-btn',text:'Changer le mot de passe',onclick:go}));
+    if(!must)bodyEl.appendChild(h('button',{class:'a-btn o',text:'Retour',onclick:function(){pwMode=false;msg=null;render()}}));
+  }
   function loginView(){
     topEl.appendChild(h('span',{},['Admin ',h('b',{text:'Khalil'})]));topEl.appendChild(h('button',{text:'Fermer',onclick:close}));
     var em=h('input',{type:'email',autocomplete:'username',placeholder:'E-mail'}),pw=h('input',{type:'password',autocomplete:'current-password',placeholder:'Mot de passe'});
     var m=h('div',{class:'a-msg'});
-    function go(){m.className='a-msg';m.textContent='Connexion…';login(em.value.trim(),pw.value).then(function(){msg=null;render()}).catch(function(e){m.className='a-msg er';m.textContent=e.message})}
+    function go(){m.className='a-msg';m.textContent='Connexion…';var typed=pw.value;login(em.value.trim(),typed).then(function(){must=(typed==='123456789');msg=null;render()}).catch(function(e){m.className='a-msg er';m.textContent=e.message})}
     pw.addEventListener('keydown',function(e){if(e.key==='Enter')go()});
     bodyEl.appendChild(h('div',{class:'a-login'},[h('h2',{text:'Administration'}),h('p',{text:'Connecte-toi pour modifier les textes du site.'}),h('div',{class:'a-f'},[h('label',{text:'E-mail'}),em]),h('div',{class:'a-f'},[h('label',{text:'Mot de passe'}),pw]),m,h('button',{class:'a-btn',text:'Se connecter',onclick:go})]));
   }
@@ -350,7 +372,7 @@ var AD=(function(){
     if(!sess||!sess.rt)return Promise.reject();
     return sbFetch('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:sess.rt})}).then(function(r){return r.json().then(function(j){if(!r.ok||!j.access_token)throw 0;keep(j)})});
   }
-  function logout(){sess=null;try{sessionStorage.removeItem('kh_s')}catch(e){}msg=null;render()}
+  function logout(){sess=null;must=false;pwMode=false;try{sessionStorage.removeItem('kh_s')}catch(e){}msg=null;render()}
   function post(rows){return sbFetch('/rest/v1/khalil_content?on_conflict=key',{method:'POST',headers:{Authorization:'Bearer '+sess.at,Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(rows)})}
   function save(st,m){
     var rows=[],now=new Date().toISOString();
